@@ -1,0 +1,50 @@
+﻿using System;
+using System.IO;
+using Microsoft.Win32;
+using System.Security.Principal;
+using System.Security.Cryptography;
+using System.Runtime.InteropServices;
+public class PaulaSetup {
+ static readonly string dir=Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)+@"\BL_3mf_Studio Time\"; const string dll="PrintProperty.dll",xml="Print.propdesc";
+ const string id="{1F861669-1A33-47C7-B753-81AB38156D9D}",cl=@"SOFTWARE\Classes\CLSID\"+id,ip=cl+@"\InprocServer32",ph=@"SOFTWARE\Microsoft\Windows\CurrentVersion\PropertySystem\PropertyHandlers\.3mf";
+ static RegistryKey lm=Registry.LocalMachine;
+ [DllImport("propsys.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]static extern int PSRegisterPropertySchema(string p);
+ [DllImport("propsys.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]static extern int PSUnregisterPropertySchema(string p);
+ [DllImport("propsys.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]static extern int PSGetPropertyKeyFromName(string n,IntPtr key);
+ [DllImport("shell32.dll")]static extern void SHChangeNotify(int e,uint flags,IntPtr a,IntPtr b);
+ static void Check(bool ok,string s){if(!ok)throw new Exception(s);}
+ static void Plain(string p){Check((File.GetAttributes(p)&FileAttributes.ReparsePoint)==0,p);}
+ static byte[] Read(string r,string f){
+ if(r!=null)Plain(r+f);byte[] b=r==null?Resource(f):File.ReadAllBytes(r+f);
+ Check(BitConverter.ToString(SHA256.Create().ComputeHash(b)).Replace("-","")==(f==dll?"@TIME@":"@XML@"),f);return b;}
+ static void Owned(string k,string val,int count,int sub){
+ using(var q=lm.OpenSubKey(k))Check(q!=null&&q.ValueCount==count&&q.SubKeyCount==sub&&(string)q.GetValue("")==val&&(count!=2||(string)q.GetValue("ThreadingModel")=="Apartment"),k);}
+ static void Free(string k){Check(lm.OpenSubKey(k)==null&&Registry.CurrentUser.OpenSubKey(k)==null,k);}
+ static void Notify(){SHChangeNotify(0x8000000,0,IntPtr.Zero,IntPtr.Zero);}
+ static void Clean(){File.Delete(dir+xml);File.Delete(dir+dll);Directory.Delete(dir);}
+ static byte[] Resource(string key){using(var f=typeof(PaulaSetup).Assembly.GetManifestResourceStream(key))using(var b=new MemoryStream()){f.CopyTo(b);return b.ToArray();}}
+ public static void Verify(){Read(null,dll);Read(null,xml);}
+ public static void Run(string action){
+ Check(Environment.Is64BitProcess&&new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator),"Admin x64 required");
+ Plain(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
+ if(action=="Remove"){
+ Plain(dir);Read(dir,dll);Read(dir,xml);Owned(ph,id,1,0);Owned(ip,dir+dll,2,0);Owned(cl,null,0,1);
+ Check(PSUnregisterPropertySchema(dir+xml)==0,"Unregister");lm.DeleteSubKey(ph);lm.DeleteSubKey(ip);lm.DeleteSubKey(cl);Notify();Clean();return;}
+ Check(action=="Install"&&!Directory.Exists(dir),dir);
+ Free(ph);Free(cl);
+ IntPtr p=Marshal.AllocHGlobal(20);
+ try{foreach(var n in new[]{"Paula.PrintDuration","Paula.PrintSource"})Check(PSGetPropertyKeyFromName(n,p)!=0,n);}finally{Marshal.FreeHGlobal(p);}
+ var a=Read(null,dll);var b=Read(null,xml);
+ Directory.CreateDirectory(dir);Plain(dir);
+ bool schema=false,c=false,i=false,h=false;
+ try{
+ File.WriteAllBytes(dir+dll,a);File.WriteAllBytes(dir+xml,b);Read(dir,dll);Read(dir,xml);
+ int hr=PSRegisterPropertySchema(dir+xml);schema=hr>=0;Check(schema,"Schema "+hr);IntPtr keyptr=Marshal.AllocHGlobal(20);try{int pid=2;foreach(var n in new[]{"Paula.PrintDuration","Paula.PrintSource"}){Check(PSGetPropertyKeyFromName(n,keyptr)==0,"Missing"+pid);Check((Guid)Marshal.PtrToStructure(keyptr,typeof(Guid))==new Guid("BABFA572-FDBD-42D7-AB69-A0335D154960")&&Marshal.ReadInt32(keyptr,16)==pid,"Wrong");pid++;}}finally{Marshal.FreeHGlobal(keyptr);}
+ Free(cl);using(var key=lm.CreateSubKey(cl)){c=true;}
+ Free(ip);using(var key=lm.CreateSubKey(ip)){i=true;key.SetValue("",dir+dll);key.SetValue("ThreadingModel","Apartment");}
+ Free(ph);using(var key=lm.CreateSubKey(ph)){h=true;key.SetValue("",id);}
+ Notify();
+ }catch{if(h)lm.DeleteSubKey(ph);if(i)lm.DeleteSubKey(ip);if(c)lm.DeleteSubKey(cl);if(schema)PSUnregisterPropertySchema(dir+xml);Clean();throw;}
+ }
+}
+

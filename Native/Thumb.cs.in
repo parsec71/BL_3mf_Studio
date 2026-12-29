@@ -1,0 +1,56 @@
+﻿using System;
+using System.IO;
+using Microsoft.Win32;
+using System.Security.Principal;
+using System.Security.Cryptography;
+using System.Runtime.InteropServices;
+public static class GSetup {
+ static readonly string dir=Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)+@"\BL_3mf_Studio Thumbnail",dll=dir+@"\GCodeThumb.dll";
+ const string hash="@THUMB@";
+ const string id="{831CA3BF-B71F-405D-91BA-548273E87745}",cl=@"CLSID\"+id,ip=cl+@"\InprocServer32",ext=".gcode",sx=ext+@"\ShellEx",slot=@"\ShellEx\{e357fccd-a995-4576-b01f-234630154e96}",ph=ext+slot;
+ static RegistryKey lm=Registry.LocalMachine;const string prefix=@"SOFTWARE\Classes\";
+ [DllImport("shell32.dll")]static extern void SHChangeNotify(int e,uint flags,IntPtr a,IntPtr b);
+ static void Notify(){SHChangeNotify(0x8000000,0,IntPtr.Zero,IntPtr.Zero);}
+ static void Check(bool ok,string s){if(!ok)throw new Exception(s);}
+ static void Plain(string p){Check((File.GetAttributes(p)&FileAttributes.ReparsePoint)==0,p);}
+ static byte[] Read(string f){
+ if(f!=null){Plain(f);Check(new FileInfo(f).Length<1048576,f);}byte[] b=f==null?Resource("GCodeThumb.dll"):File.ReadAllBytes(f);
+ Check(BitConverter.ToString(SHA256.Create().ComputeHash(b)).Replace("-","")==hash,f);return b;}
+ static void Free(string k){Check(lm.OpenSubKey(prefix+k)==null&&Registry.ClassesRoot.OpenSubKey(k)==null,k);}
+ static void Empty(string k){using(var q=lm.OpenSubKey(prefix+k))if(q==null||q.ValueCount!=0||q.SubKeyCount!=0)return;lm.DeleteSubKey(prefix+k);}
+ static void Roll(int mask){if((mask&2)!=0)Empty(sx);if((mask&1)!=0)Empty(ext);}
+ static void Clean(){for(int n=0;;n++){try{File.Delete(dll);break;}catch(UnauthorizedAccessException){if(n>=60)throw;}catch(IOException){if(n>=60)throw;}System.Threading.Thread.Sleep(1000);}if(Directory.GetFileSystemEntries(dir).Length==0)Directory.Delete(dir);}
+ static byte[] Resource(string key){using(var f=typeof(GSetup).Assembly.GetManifestResourceStream(key))using(var b=new MemoryStream()){f.CopyTo(b);return b.ToArray();}}
+ public static void Verify(){Read(null);}
+ public static void Run(string action){
+ Check(Environment.Is64BitProcess&&new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator),"Admin x64 required");
+ Plain(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
+ if(action=="Remove"){
+ Plain(dir);Read(dll);if(lm.OpenSubKey(prefix+ph)==null&&lm.OpenSubKey(prefix+cl)==null){Clean();return;}int mask;
+ using(var q=lm.OpenSubKey(prefix+cl)){Check(q!=null&&q.ValueCount==1&&q.SubKeyCount==1,cl);mask=(int)q.GetValue("CreatedParents");Check(mask>=0&&mask<=3,cl);}
+ using(var q=lm.OpenSubKey(prefix+ip))Check(q!=null&&q.ValueCount==2&&q.SubKeyCount==0&&(string)q.GetValue("")==dll&&(string)q.GetValue("ThreadingModel")=="Apartment",ip);
+ using(var q=lm.OpenSubKey(prefix+ph))Check(q!=null&&q.ValueCount==1&&q.SubKeyCount==0&&(string)q.GetValue("")==id,ph);
+ lm.DeleteSubKey(prefix+ph);lm.DeleteSubKey(prefix+ip);lm.DeleteSubKey(prefix+cl);Roll(mask);Notify();Clean();return;}
+ bool reuse=Directory.Exists(dir);Check(action=="Install"&&!reuse,dir);if(reuse){Plain(dir);Read(dll);Check(Directory.GetFileSystemEntries(dir).Length==1,dir);}
+ Free(ph);Free(cl);Free(@"SystemFileAssociations\.gcode"+slot);
+ using(var q=Registry.ClassesRoot.OpenSubKey(ext)){if(q!=null){
+ string prog=q.GetValue("") as string;if(!String.IsNullOrEmpty(prog))Free(prog+slot);
+ string type=q.GetValue("PerceivedType") as string;if(!String.IsNullOrEmpty(type))Free(@"SystemFileAssociations\"+type+slot);}}
+ using(var q=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.gcode\UserChoice")){
+ if(q!=null)Free((string)q.GetValue("ProgId")+slot);}
+ byte[] data=Read(null);Directory.CreateDirectory(dir);Plain(dir);
+ int made=0;bool c=false,i=false,h=false;
+ try{
+ if(!reuse)using(var f=new FileStream(dll,FileMode.CreateNew,FileAccess.Write))f.Write(data,0,data.Length);Read(dll);
+ if(lm.OpenSubKey(prefix+ext)==null){lm.CreateSubKey(prefix+ext).Close();made|=1;}
+ if(lm.OpenSubKey(prefix+sx)==null){lm.CreateSubKey(prefix+sx).Close();made|=2;}
+ Free(cl);using(var key=lm.CreateSubKey(prefix+cl)){c=true;key.SetValue("CreatedParents",made);}
+ Free(ip);using(var key=lm.CreateSubKey(prefix+ip)){i=true;key.SetValue("",dll);key.SetValue("ThreadingModel","Apartment");}
+ Free(ph);using(var key=lm.CreateSubKey(prefix+ph)){h=true;key.SetValue("",id);}
+ Notify();
+ }catch{if(h)lm.DeleteSubKey(prefix+ph);if(i)lm.DeleteSubKey(prefix+ip);if(c)lm.DeleteSubKey(prefix+cl);Roll(made);if(!reuse)Clean();throw;}
+ }
+}
+
+
+

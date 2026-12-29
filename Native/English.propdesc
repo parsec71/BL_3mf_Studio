@@ -1,0 +1,17 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<schema xmlns="http://schemas.microsoft.com/windows/2006/propertydescription" schemaVersion="1.0">
+ <propertyDescriptionList publisher="Paula" product="BL_3mf_Studio">
+ <propertyDescription name="Paula.PrintDuration" formatID="{BABFA572-FDBD-42D7-AB69-A0335D154960}" propID="2">
+ <searchInfo inInvertedIndex="false" isColumn="true"/>
+ <labelInfo label="Print time"/>
+ <typeInfo type="UInt64" isViewable="true" isInnate="true"/>
+ <displayInfo displayType="Number" defaultColumnWidth="16"><numberFormat formatAs="Duration" formatDurationAs="hh:mm"/></displayInfo>
+ </propertyDescription>
+ <propertyDescription name="Paula.PrintSource" formatID="{BABFA572-FDBD-42D7-AB69-A0335D154960}" propID="3">
+ <searchInfo inInvertedIndex="false" isColumn="true"/>
+ <labelInfo label="Print time source"/>
+ <typeInfo type="String" isViewable="true" isInnate="true"/>
+ <displayInfo displayType="String" defaultColumnWidth="22"/>
+ </propertyDescription>
+ </propertyDescriptionList>
+</schema>

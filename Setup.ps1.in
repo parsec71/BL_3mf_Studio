@@ -1,0 +1,71 @@
+﻿param([string]$Destination="$env:LOCALAPPDATA\Programs\BL_3mf_Studio-2.5",
+ [ValidateSet('Install','Remove','Menu','RemoveMenu','Time','RemoveTime','Thumbnail','RemoveThumbnail')]$Action='Install',
+ [ValidateSet('ru','en')]$Language='ru',[switch]$DryRun)
+$ErrorActionPreference='Stop'
+if(![Environment]::Is64BitProcess){throw 'x64 PowerShell required / Нужен x64 PowerShell'}
+function Say($ru,$eng){if($Language -eq 'ru'){$ru}else{$eng}}
+$manifest=ConvertFrom-Json '@MANIFEST@'
+$Destination=[IO.Path]::GetFullPath($Destination)
+if($Destination -notmatch '^[A-Za-z]:\\.+'){throw 'Local folder / Локальная папка'}
+for($p=[IO.DirectoryInfo]::new($Destination);$p;$p=$p.Parent){if($p.Exists -and ($p.Attributes -band 1024)){throw $p.FullName}}
+function VerifyFiles($dir){
+ foreach($f in $manifest.psobject.Properties){
+ $path=Join-Path $dir $f.Name
+ if(((Get-Item -LiteralPath $path -Force).Attributes -band 1024) -or (Get-FileHash -LiteralPath $path).Hash -ne $f.Value){throw "SHA256 $path"}
+ }}
+Say "$Action • $Destination" "$Action • $Destination"
+if($Action -eq 'Install'){
+ VerifyFiles "$PSScriptRoot\App"
+ if(Test-Path -LiteralPath $Destination){throw (Say 'Выберите новую папку' 'Choose a new folder')}
+ if($DryRun){return}
+ [IO.Directory]::CreateDirectory($Destination)|Out-Null
+ foreach($f in $manifest.psobject.Properties){[IO.File]::Copy("$PSScriptRoot\App\$($f.Name)","$Destination\$($f.Name)",$false)}
+ VerifyFiles $Destination
+ Set-Content -LiteralPath "$Destination\language.txt" -Value $Language -Encoding ASCII
+ return
+}
+VerifyFiles $Destination
+if($Action -match 'Menu$'){
+ & "$Destination\Menu.ps1" -Language $Language -Remove:($Action -eq 'RemoveMenu') -DryRun:$DryRun
+ return
+}
+if($Action -eq 'Remove'){
+ if(Test-Path -LiteralPath "$Destination\explorer.enabled"){throw 'RemoveTime'}
+ foreach($k in '.3mf\shell\Paula3MFStudio','.gcode\shell\PaulaGCodeView'){
+ $key=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Software\Classes\SystemFileAssociations\$k\command")
+ if($key -and $key.GetValue('') -eq ('"'+$Destination+'\OpenStudio.exe" "%1"')){throw 'RemoveMenu'}}
+ if($DryRun){return}
+ foreach($f in $manifest.psobject.Properties){[IO.File]::Delete("$Destination\$($f.Name)")}
+ Say 'Личные настройки и результаты оставлены.' 'Settings and results retained.'
+ return
+}
+$time=$Action -match 'Time$'
+$remove=$Action -match '^Remove'
+$kind=if($time){'PaulaSetup'}else{'GSetup'}
+$op=if($remove){'Remove'}else{'Install'}
+$hash=if($Language -eq 'ru'){'@RU@'}else{'@EN@'}
+$src="$PSScriptRoot\Shell-$Language.dll"
+if((Get-FileHash -LiteralPath $src).Hash -ne $hash){throw 'SHA256'}
+$slot=if($time){'SOFTWARE\Microsoft\Windows\CurrentVersion\PropertySystem\PropertyHandlers\.3mf'}else{'SOFTWARE\Classes\.gcode\ShellEx\{e357fccd-a995-4576-b01f-234630154e96}'}
+if(!$remove -and ([Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($slot) -or [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($slot))){throw (Say 'Уже занят обработчик' 'Handler already registered')}
+if($time -and !$remove -and (Test-Path -LiteralPath "$Destination\explorer.enabled")){throw 'explorer.enabled'}
+if($DryRun){return}
+$path64=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($src))
+$code=@"
+try {
+  Set-Location ([Environment]::SystemDirectory)
+  [Environment]::CurrentDirectory=[Environment]::SystemDirectory
+  `$b=[IO.File]::ReadAllBytes([Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('$path64')))
+  if([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash(`$b)).Replace('-','') -ne '$hash'){exit 2}
+  [Reflection.Assembly]::Load(`$b).GetType('$kind').GetMethod('Run').Invoke(`$null,[object[]]@('$op'))
+  exit 0
+}catch{exit 1}
+"@
+$sys=[Environment]::SystemDirectory
+$r=Start-Process "$sys\WindowsPowerShell\v1.0\powershell.exe" -WorkingDirectory $sys -Verb RunAs -WindowStyle Hidden -ArgumentList ('-NoProfile -NonInteractive -EncodedCommand '+[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))) -Wait -PassThru
+if($r.ExitCode){throw (Say 'Ошибка регистрации. Проверьте конфликт, версию и язык.' 'Registration failed. Check conflicts, version and language.')}
+if($time){
+ $flag="$Destination\explorer.enabled"
+ if($remove){if((Get-Content -LiteralPath $flag -Raw).Trim() -eq 'BL_3mf_Studio-2.5'){[IO.File]::Delete($flag)}}
+ else{[IO.File]::Copy("$Destination\index.optin",$flag,$false)}
+}

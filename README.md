@@ -1,8 +1,32 @@
-﻿# BL_3mf_Studio 2.5
+# BL_3mf_Studio 2.5
 
 [Русский](README.ru.md) · Windows x64 · .NET Framework 4.8 · release candidate
 
 Manage existing 3MF libraries. Read plate estimates, calculate on a project copy, add a photo of the finished object, or open toolpaths in a separate viewer. No upload or printer commands.
+
+[Download for Windows x64](https://github.com/parsec71/BL_3mf_Studio/releases/tag/v2.5) · [.NET Framework 4.8](https://dotnet.microsoft.com/en-us/download/dotnet-framework/net48) · [MIT](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES)
+
+## Find a print that fits your schedule
+
+1. Download **portable** for a first run. Use **setup** for a per-user installation and optional Explorer components. Verify the ZIP against SHA256SUMS before extracting it.
+2. Drop a test folder of existing exports. Compare individual plates and total estimates without slicing. For unsliced projects, select the matching printer and calculate on a copy.
+3. With the optional Time DLL installed, read the files once in Studio. In Explorer choose Details, right-click the column header and select More → Print time and Print time source. Sort by duration to find short jobs. A blank value means unknown.
+4. Add a finished photo to a copy for visual browsing. To inspect toolpaths, open a G-code file or choose a plate in a sliced package.
+
+### Downloads by task
+
+The base app needs the Windows runtime linked above. Reading sliced estimates needs no external slicer. Install only the tools you use.
+
+* Project calculation — [OrcaSlicer 2.5.5](https://github.com/OrcaSlicer/OrcaSlicer/releases) — Anycubic Kobra S1 Max
+* Layer preview — [PrusaSlicer 2.9.4](https://github.com/prusa3d/PrusaSlicer/releases/tag/version_2.9.4) · [G-code Viewer](https://help.prusa3d.com/article/prusaslicer-g-code-viewer_193152)
+* Photo — [Python 3.12 x64](https://www.python.org/downloads/release/python-31210/) · [Pillow 11.3.0](https://pypi.org/project/Pillow/11.3.0/) · [PySide6 6.8.3](https://pypi.org/project/PySide6/6.8.3/)
+
+For Photo, run beside the EXE and select .venv\Scripts\python.exe in Settings.
+
+~~~powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+~~~
 
 ![Studio](ui-en.png)
 

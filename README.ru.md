@@ -1,8 +1,32 @@
-﻿# BL_3mf_Studio 2.5
+# BL_3mf_Studio 2.5
 
 [English](README.md) · Windows x64 · .NET Framework 4.8 · кандидат в выпуск
 
 Программа для готовой библиотеки 3MF. Можно прочитать время по пластинам, рассчитать проект на копии, добавить фото изделия или открыть траектории в отдельном окне. Команд печати и загрузки в сеть нет.
+
+[Скачать для Windows x64](https://github.com/parsec71/BL_3mf_Studio/releases/tag/v2.5) · [.NET Framework 4.8](https://dotnet.microsoft.com/en-us/download/dotnet-framework/net48) · [MIT](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES)
+
+## Как найти модель, которую вы успеете напечатать
+
+1. Для первой пробы скачайте **portable**. Для установки в профиль пользователя и подключения компонентов Проводника выберите **setup**. До распаковки сверьте SHA-256 с файлом SHA256SUMS.
+2. Перетащите тестовую папку с готовыми экспортами. Сравните оценки по пластинам и суммарное время без новой нарезки. Для проекта без нарезки выберите соответствующий принтер и запустите расчёт на копии.
+3. После установки дополнительной DLL Time прочитайте файлы в Studio. В Проводнике выберите «Таблица», щёлкните правой кнопкой по заголовкам и откройте выбор столбцов. Добавьте время печати и источник оценки. Сортировка по времени покажет короткие задания. Пустое значение означает, что оценки нет.
+4. Сохраните фото готового изделия в копию проекта. Для просмотра траекторий откройте G-code или выберите пластину в нарезанном пакете.
+
+### Что скачать для отдельных функций
+
+Для запуска нужна среда Windows по ссылке выше. Для чтения готовых оценок внешний слайсер не нужен. Установите только нужные инструменты.
+
+* Расчёт проекта — [OrcaSlicer 2.5.5](https://github.com/OrcaSlicer/OrcaSlicer/releases) — Anycubic Kobra S1 Max
+* Послойный просмотр — [PrusaSlicer 2.9.4](https://github.com/prusa3d/PrusaSlicer/releases/tag/version_2.9.4) · [G-code Viewer](https://help.prusa3d.com/article/prusaslicer-g-code-viewer_193152)
+* Фото — [Python 3.12 x64](https://www.python.org/downloads/release/python-31210/) · [Pillow 11.3.0](https://pypi.org/project/Pillow/11.3.0/) · [PySide6 6.8.3](https://pypi.org/project/PySide6/6.8.3/)
+
+Для фото выполните рядом с EXE и укажите путь к .venv\Scripts\python.exe в настройках.
+
+~~~powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+~~~
 
 ![Studio](ui-ru.png)
 
